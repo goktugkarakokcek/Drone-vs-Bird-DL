@@ -1,124 +1,135 @@
-# YZO 201 — Drone vs Bird: Hava Nesnesi Sınıflandırma
+# Drone vs Bird — Aerial Object Classification
 
-**Ders:** YZO 201 Yapay Sinir Ağları ve Derin Öğrenme (Dönem Sonu Proje Ödevi)  
-**Öğrenci:** Ahmet Göktuğ Karakökçek (`250563001`)  
-**Teslim Tarihi:** 28 Aralık 2026  
+A reproducible PyTorch deep learning pipeline for binary aerial object classification (`bird` vs `drone`), built around **leakage-free perceptual-hash group splitting**, **controlled scratch-CNN ablations**, **synthetic domain-balancing data generation** (OpenCV degradation + local ComfyUI `FLUX.1-dev`), **ResNet18 transfer learning**, and an **in-memory resolution-bias stress test**.
 
 ---
 
-## 1. Proje Özeti
+## Key Highlights
 
-Bu projede gökyüzü ve açık alan görsellerinde kuş (`bird`) ve insansız hava aracı (`drone`) sınıflarını ayırt eden bir **ikili görüntü sınıflandırma (*binary image classification*)** hattı geliştirilmiştir.
-
-Çalışmanın temel mühendislik katkıları:
-- **Veri Sızıntısı (*Data Leakage*) Önleme:** Veri kümesindeki ardışık video kareleri ve kopya dosyaların `train/val/test` setlerine dağılmasını önlemek için sınıf içi algısal özet (**pHash**, `Hamming <= 8`) + **Union-Find** grup bazlı bölme (`splits.csv`, `%70 / %15 / %15`, sıfır grup kesişimi `assert` doğrulamalı).
-- **Kontrollü Deneyler ve Ablasyonlar:**
-  - `exp1`: Sıfırdan 3 bloklu `CustomCNN` (93.954 parametre, *augmentation* yok).
-  - `exp1_v2`: 4 bloklu VGG tarzı `DeepCustomCNN` (1.173.730 parametre) + `AdamW` + `CosineAnnealingLR`.
-  - `exp1_v3`: `exp1_v2` + `RandomResizedCrop` içeren agresif *augmentation* ablasyonu.
-  - `exp1_v4`: `DeepCustomCNN` + `drone_g00421` alt örnekleme (*subsampling*) + sentetik çözünürlük dengeleme (`350` düşük çözünürlüklü drone + `240` yüksek çözünürlüklü FLUX.1-dev kuş) + güvenli *augmentation* (`RandomResizedCrop` yok).
-  - `exp2`: ImageNet ön eğitimli `ResNet18` (*transfer learning*, 11.177.538 parametre) + yalnızca `train` setinde *data augmentation*.
-- **Çözünürlük Yanlılığı (*Domain Bias*) Stres Testi:** Test setindeki `drone` görsellerini bellekte `275×183` + JPEG `quality=45` seviyesine düşürerek modellerin çözünürlük kestirmesine ne kadar dayandığını ölçen doğrulama testi.
+- **Zero Data Leakage (`pHash + Union-Find`):** Dataset inspection revealed long consecutive drone video sequences (up to **606 consecutive frames** in a single clip) and exact cross-extension duplicates (e.g., `singleBirdinsky357.jpeg` and `.jpg`). Intra-class 64-bit `imagehash.phash` clustering (`Hamming <= 8`) with Union-Find partitions **1,980 unique groups** into **70% / 15% / 15%** (`train / val / test`) with exact class balance (`39.1% bird / 60.9% drone`) and `assert`-verified zero group overlap.
+- **Controlled Scratch-CNN Ablations (`exp1` → `exp1_v4`):** Systematic progression from a 94K-parameter 3-block baseline (`CustomCNN`) to a 1.17M-parameter 4-block VGG-style `DeepCustomCNN` with `AdamW + CosineAnnealingLR`, isolating why `RandomResizedCrop` degrades small aerial target recall (`-6.33 pp`) and verifying recovery with safe augmentations + synthetic data.
+- **Resolution-Bias Stress Test & Synthetic Balancing:** Dataset analysis exposed a stark resolution split (`bird`: predominantly `275×183` web photos vs `drone`: `1920×1080` / `1280×720` / `4K` video frames). Adding train-only synthetic low-res drones (350 unique groups) and high-res `FLUX.1-dev` birds (235 filtered `1280×720` frames) + video subsampling eliminated JPEG/low-res degradation sensitivity: `exp2_v2` achieved **98.70% accuracy** and **99.73% Drone Recall (374/375)** under the `275×183 JPEG q=45` stress test (outperforming standard `exp2`).
 
 ---
 
-## 2. Veri Kümesi
+## Benchmark Results (Held-Out Test Set, `n = 616`, 147 Unseen Groups)
 
-- **Adı:** Drone vs Bird: Aerial Object Classification Dataset  
-- **Kaynak (Kaggle):** https://www.kaggle.com/datasets/muhammadsaoodsarwar/drone-vs-bird  
-- **Geçerli Görsel Sayısı:** `4.104` (`bird`: `1.605` [%39.11], `drone`: `2.499` [%60.89], bozuk dosya: `0`)  
-- **Klasör Yerleşimi:** İndirilen veri kümesini proje kökündeki `dataset/bird/` ve `dataset/drone/` klasörlerine yerleştirin.
+> Strict evaluation discipline: `test` is never touched during training or model selection. Every experiment selects its checkpoint solely by lowest `val_loss` and evaluates on `test` once.
+
+| Experiment | Architecture | Params | Best Epoch | Val Acc | Test Acc | Macro Prec | Macro Rec | Macro F1 | Errors |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`exp1`** | 3-Block `CustomCNN` (No Aug) | 93,954 | 8 / 12 | 91.69% | 92.53% | 92.54% | 91.72% | 92.09% | 46 |
+| **`exp1_v2`** | 4-Block `DeepCustomCNN` + Cosine (No Aug) | 1,173,730 | 29 / 35 | 97.07% | 92.69% | 92.02% | 93.63% | 92.50% | 45 |
+| **`exp1_v3`** | `DeepCustomCNN` + Cosine + `RandomResizedCrop` | 1,173,730 | 18 / 25 | 94.14% | 86.36% | 86.14% | 87.91% | 86.16% | 84 |
+| **`exp1_v4`** | `DeepCustomCNN` + Synthetic + Safe Aug | 1,173,730 | 38 / 40 | 96.74% | 90.10% | 89.64% | 91.50% | 89.91% | 61 |
+| **`exp2`** | `ResNet18` (ImageNet) + Train Aug | 11,177,538 | 9 / 13 | 100.00% | **99.51%** | **99.53%** | **99.45%** | **99.49%** | **3** |
+| **`exp2_v2`** | `ResNet18` (ImageNet) + Synthetic + Train Aug | 11,177,538 | 2 / 6 | 99.84% | 98.05% | 98.03% | 97.88% | 97.95% | 12 |
+
+### Resolution-Bias Stress Test (`275×183`, JPEG `q=45` Drones In-Memory, `n = 616`)
+
+All `drone` test images are degraded in memory to `275×183` (`cv2.INTER_AREA`) + JPEG `quality=45` (matching the dominant `bird` resolution/compression distribution) while `bird` images remain untouched:
+
+| Model | Orig Test Acc | Orig Macro F1 | Stress Acc | Stress Macro F1 | Stress Drone Recall | Δ Acc | Δ F1 | Errors (O→S) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`exp1`** (CustomCNN 94K) | 92.53% | 92.09% | 92.69% | 92.25% | 95.73% | +0.16 | +0.17 | 46 → 45 |
+| **`exp1_v2`** (DeepCNN, No Synth) | 92.69% | 92.50% | 93.18% | 92.99% | 90.13% | +0.49 | +0.49 | 45 → 42 |
+| **`exp1_v4`** (DeepCNN + Synth) | 90.10% | 89.91% | 90.91% | 90.72% | 86.40% | **+0.81** | **+0.81** | 61 → 56 |
+| **`exp2`** (ResNet18, No Synth) | **99.51%** | **99.49%** | 98.21% | 98.14% | 97.60% | -1.30 | -1.35 | 3 → 11 |
+| **`exp2_v2`** (ResNet18 + Synth) | 98.05% | 97.95% | **98.70%** | **98.63%** | **99.73%** | **+0.65** | **+0.68** | 12 → 8 |
 
 ---
 
-## 3. Ortam Kurulumu ve Tekrarlanabilirlik
+## Visual Summary
 
-### Donanım ve Yazılım Ortamı
-- **İşletim Sistemi:** Windows (64-bit)
-- **Python:** `3.13.7`
-- **GPU:** NVIDIA GeForce RTX 5060 Ti (16 GB VRAM, CUDA 13.0)
-- **Sabit Protokol:** `SEED = 42` (`random`, `numpy`, `torch`, `torch.cuda`, `cudnn.deterministic=True`), `batch_size = 32`, giriş boyutu `(3, 224, 224)` RGB + ImageNet normalizasyonu, `CrossEntropyLoss` (model çıkışında Softmax yok).
+### Training Curves (`exp2`: ResNet18 + Augmentation)
+![ResNet18 Training Curves](outputs/exp2_curves.png)
 
-### Kurulum (PowerShell)
-```powershell
+### Error Audit & Empirical Proof of Leakage Prevention (`exp2`: 3 / 616 Errors)
+![ResNet18 Test Errors](outputs/exp2_errors.png)
+
+Notice `singleBirdinsky357.jpeg` and `singleBirdinsky357.jpg`: both identical copies were kept together inside `test` by the pHash grouping pipeline. Under a naive random split, one copy could leak into `train`, artificially masking this failure mode.
+
+### Synthetic High-Resolution Birds (`FLUX.1-dev` via ComfyUI API)
+![Synthetic Bird Preview Grid](outputs/synthetic_preview_grid.png)
+
+---
+
+## Dataset & Splits
+
+- **Source:** [Kaggle — Drone vs Bird: Aerial Object Classification Dataset](https://www.kaggle.com/datasets/muhammadsaoodsarwar/drone-vs-bird)
+- **Valid Images:** `4,104` (`bird`: `1,605` [39.1%], `drone`: `2,499` [60.9%], `0` corrupt files)
+- **Group Split (`splits.csv`, `SEED = 42`, `Hamming <= 8`):**
+  - `train`: `2,874` images (`70.03%`, `1,688` groups)
+  - `val`: `614` images (`14.96%`, `145` groups)
+  - `test`: `616` images (`15.01%`, `147` groups)
+
+Download the dataset from Kaggle and place the class folders under `dataset/bird/` and `dataset/drone/`.
+
+---
+
+## Setup & Reproduction
+
+Tested on **Windows 64-bit**, **Python 3.13.7**, **NVIDIA GeForce RTX 5060 Ti (16 GB, CUDA 13.0)**, with fixed `SEED = 42`.
+
+```bash
 python -m venv .venv
+# Windows PowerShell:
 .\.venv\Scripts\Activate.ps1
+# Linux / macOS:
+# source .venv/bin/activate
+
 pip install -r requirements.txt
 ```
 
-Başlıca paket sürümleri ([requirements.txt](requirements.txt)):
-- `torch==2.14.1+cu130`, `torchvision==0.29.1+cu130`
-- `numpy==2.5.4`, `pandas==3.1.2`, `pillow==13.0.0`, `opencv-python-headless==5.1.0.95`
-- `scikit-learn==1.10.0`, `matplotlib==3.11.2`, `imagehash==5.0.3`, `scipy==1.18.1`, `PyWavelets==1.10.0`
+### Step-by-Step Pipeline
 
----
-
-## 4. Çalıştırma Adımları
-
-### 4.1. Veri Sızıntısız Bölme (`splits.csv`)
-```powershell
+```bash
+# 1. Leakage-free pHash + Union-Find group split (writes splits.csv)
 python prepare_splits.py
-```
-`dataset/` altındaki sınıfları dinamik tarar, sınıf içi pHash (`Hamming <= 8`) + Union-Find ile gruplar ve `splits.csv` dosyasını oluşturur.
 
-### 4.2. Temel Deneyler (`exp1` Baseline CNN ve `exp2` ResNet18)
-```powershell
+# 2. Baseline CustomCNN (exp1) and ResNet18 Transfer Learning (exp2)
 python train_and_eval.py
-```
-Çıktılar `outputs/` klasörüne kaydedilir (`exp1_best.pt`, `exp2_best.pt`, `*_curves.png`, `*_cm.png`, `exp2_errors.png`, `results_summary.json`).
 
-### 4.3. Sıfırdan Derin CNN Ablasyonu (`exp1_v2` ve `exp1_v3`)
-```powershell
+# 3. Scratch DeepCustomCNN ablations (exp1_v2 and exp1_v3)
 python train_deep_cnn.py
-```
-Çıktılar `outputs/deep_cnn/` klasörüne kaydedilir.
 
-### 4.4. Sentetik Çözünürlük Dengeleme ve `exp1_v4`
-```powershell
-# 1) Sadece Train setinden 350 düşük çözünürlüklü sentetik drone üret
+# 4. Train-only synthetic low-res drones (350 unique train groups via OpenCV)
 python generate_lowres_drones.py
 
-# 2) Yerel ComfyUI (http://127.0.0.1:8188, flux1-dev-fp8) ile 240 yüksek çözünürlüklü kuş üret
+# 5. Train-only synthetic high-res birds via local ComfyUI API (http://127.0.0.1:8188)
 python generate_highres_birds_comfyui.py
 
-# 3) Subsampling + Sentetik veri + Güvenli Augmentation ile exp1_v4 eğitimi
+# 6. Synthetic-augmented DeepCustomCNN (exp1_v4) and ResNet18 (exp2_v2)
 python train_exp1_v4.py
-
-# 4) Sentetik veri + Subsampling ile ResNet18 (exp2_v2) eğitimi ve stres karşılaştırması
 python train_exp2_v2.py
 
-# 5) Çözünürlük yanlılığı stres testi (exp1, exp1_v2, exp1_v4, exp2)
+# 7. In-memory resolution-bias stress test
 python stress_test_resolution.py
 ```
 
-### 4.5. PDF Rapor ve Sunum Üretimi
-```powershell
-python build_report.py          # YZO201_Proje_Raporu_250563001.pdf üretir
-python build_presentations.py   # V1 Editorial ve V2 RadarDark .pptx sunumlarını üretir
+---
+
+## Repository Structure
+
+```text
+Drone-vs-Bird-DL/
+├── prepare_splits.py                   # Intra-class pHash (<=8) + Union-Find stratified group split
+├── pHash.py                            # Exploratory resolution & near-duplicate inspection
+├── train_and_eval.py                   # exp1 (CustomCNN 94K) & exp2 (ResNet18)
+├── train_deep_cnn.py                   # exp1_v2 & exp1_v3 (DeepCustomCNN 1.17M ablations)
+├── generate_lowres_drones.py           # Train-only low-res drone generator (INTER_AREA + blur + JPEG)
+├── generate_highres_birds_comfyui.py   # Resumable ComfyUI FLUX.1-dev high-res bird generator
+├── train_exp1_v4.py                    # DeepCustomCNN + subsampling + synthetic data + safe aug
+├── train_exp2_v2.py                    # ResNet18 + subsampling + synthetic data + stress eval
+├── stress_test_resolution.py           # In-memory 275x183 JPEG q=45 drone stress test
+├── splits.csv                          # Exact leakage-free train/val/test split table
+├── requirements.txt                    # Pinned CUDA PyTorch & vision dependencies
+├── data/synthetic/*_manifest.csv       # Generation manifests (seeds, prompts, degradation params)
+└── outputs/                            # Curves, confusion matrices, error grids, JSON/CSV/MD metrics
 ```
 
 ---
 
-## 5. Proje Klasör Yapısı
+## Author
 
-```text
-DL-HW/
-├── dataset/                            # Kaggle veri kümesi (bird/, drone/)
-├── data/synthetic/                     # Sadece Train için sentetik veriler (lowres_drones/, highres_birds/)
-├── outputs/                            # exp1 & exp2 ağırlık, grafik ve sonuçları
-│   ├── deep_cnn/                       # exp1_v2 & exp1_v3 ablasyon çıktıları
-│   ├── exp1_v4/                        # exp1_v4 ve stres testi çıktıları
-│   └── report/                         # Ara HTML rapor ve birleşik görseller
-├── prepare_splits.py                   # pHash + Union-Find veri bölme
-├── train_and_eval.py                   # exp1 (CustomCNN) & exp2 (ResNet18)
-├── train_deep_cnn.py                   # exp1_v2 & exp1_v3 (DeepCustomCNN)
-├── generate_lowres_drones.py           # Train-only düşük çözünürlüklü drone üretimi
-├── generate_highres_birds_comfyui.py   # ComfyUI FLUX.1-dev yüksek çözünürlüklü kuş üretimi
-├── train_exp1_v4.py                    # Sentetik verili exp1_v4 eğitimi
-├── stress_test_resolution.py           # Çözünürlük yanlılığı stres testi
-├── build_report.py                     # A4 PDF rapor üretici
-├── build_presentations.py              # PowerPoint sunum üretici
-├── splits.csv                          # Grup bazlı train/val/test tablosu
-├── requirements.txt                    # Sabitlenmiş paket sürümleri
-└── README.md                           # Bu dosya
-```
+**Ahmet Göktuğ Karakökçek** — [github.com/goktugkarakokcek](https://github.com/goktugkarakokcek)
