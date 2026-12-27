@@ -1,0 +1,88 @@
+
+--- Adım 2: Yeni exp1_v4 Train Seti Hazırlığı ---
+  1) Orijinal Train             : n=2874 (bird=1124, drone=1750)
+  2) drone_g00421 subsampling : 606 -> 200 kare (Train: n=2468, bird=1124, drone=1344)
+  3) + lowres_drones (sentetik) : +350 drone
+  4) + highres_birds (sentetik) : +235 bird
+  => YENİ TRAIN TOPLAM          : n=3053 | bird=1359 (44.51%) | drone=1694 (55.49%)
+
+Kullanılan Cihaz       : cuda (NVIDIA GeForce RTX 5060 Ti)
+PyTorch / CUDA         : 2.14.1+cu130 / 13.0
+SEED / Batch / Workers : 42 / 32 / 4
+Model                  : DeepCustomCNN (3->32->64->128->256, Dropout=0.3)
+Eğitilebilir Parametre : 1,173,730
+Train Augmentation     : Resize(224), HFlip(0.5), Rot(10), ColorJitter(0.15, 0.15) [RandomResizedCrop YOK]
+Optimizer / Scheduler  : AdamW(lr=0.001, wd=0.0001) + CosineAnnealingLR(T_max=40, eta_min=1e-06)
+Loss / Early Stopping  : CrossEntropyLoss | val_loss patience=8, max_epochs=40
+Orijinal Val / Test    : Val=614 (değişmedi), Test=616 (değişmedi)
+
+==============================================================================
+BAŞLIYOR: exp1_v4 (DeepCustomCNN + Sentetik Veri + Subsampling + Güvenli Aug)
+==============================================================================
+Epoch 01/40 ( 54.5s) | LR: 0.001000 | Train Loss: 0.5433, Acc:  75.04% | Val Loss: 0.4302, Acc:  85.99% *
+Epoch 02/40 ( 15.2s) | LR: 0.000998 | Train Loss: 0.4878, Acc:  78.02% | Val Loss: 0.4479, Acc:  79.15%
+Epoch 03/40 ( 15.6s) | LR: 0.000994 | Train Loss: 0.4258, Acc:  81.53% | Val Loss: 0.4234, Acc:  80.94% *
+Epoch 04/40 ( 15.3s) | LR: 0.000986 | Train Loss: 0.3934, Acc:  83.23% | Val Loss: 0.3552, Acc:  84.85% *
+Epoch 05/40 ( 16.4s) | LR: 0.000976 | Train Loss: 0.3664, Acc:  85.03% | Val Loss: 0.2822, Acc:  88.44% *
+Epoch 06/40 ( 16.7s) | LR: 0.000962 | Train Loss: 0.3313, Acc:  86.47% | Val Loss: 0.5682, Acc:  80.13%
+Epoch 07/40 ( 17.0s) | LR: 0.000946 | Train Loss: 0.3127, Acc:  87.29% | Val Loss: 0.3089, Acc:  86.81%
+Epoch 08/40 ( 16.2s) | LR: 0.000926 | Train Loss: 0.2966, Acc:  88.70% | Val Loss: 0.2709, Acc:  89.58% *
+Epoch 09/40 ( 16.1s) | LR: 0.000905 | Train Loss: 0.2862, Acc:  88.73% | Val Loss: 0.2430, Acc:  90.39% *
+Epoch 10/40 ( 15.9s) | LR: 0.000880 | Train Loss: 0.2806, Acc:  89.29% | Val Loss: 0.3422, Acc:  85.18%
+Epoch 11/40 ( 16.0s) | LR: 0.000854 | Train Loss: 0.2510, Acc:  90.08% | Val Loss: 0.2605, Acc:  90.39%
+Epoch 12/40 ( 16.7s) | LR: 0.000825 | Train Loss: 0.2678, Acc:  89.42% | Val Loss: 0.2121, Acc:  94.46% *
+Epoch 13/40 ( 16.5s) | LR: 0.000794 | Train Loss: 0.2626, Acc:  89.98% | Val Loss: 0.1697, Acc:  94.46% *
+Epoch 14/40 ( 16.3s) | LR: 0.000761 | Train Loss: 0.2353, Acc:  90.76% | Val Loss: 0.2131, Acc:  93.49%
+Epoch 15/40 ( 16.4s) | LR: 0.000727 | Train Loss: 0.2218, Acc:  91.68% | Val Loss: 0.3006, Acc:  92.18%
+Epoch 16/40 ( 16.0s) | LR: 0.000692 | Train Loss: 0.2264, Acc:  91.68% | Val Loss: 0.2088, Acc:  91.69%
+Epoch 17/40 ( 17.2s) | LR: 0.000655 | Train Loss: 0.2170, Acc:  91.65% | Val Loss: 0.2269, Acc:  93.00%
+Epoch 18/40 ( 16.9s) | LR: 0.000617 | Train Loss: 0.1926, Acc:  92.37% | Val Loss: 0.1883, Acc:  94.14%
+Epoch 19/40 ( 13.8s) | LR: 0.000579 | Train Loss: 0.1978, Acc:  92.66% | Val Loss: 0.1645, Acc:  94.14% *
+Epoch 20/40 ( 13.8s) | LR: 0.000540 | Train Loss: 0.1858, Acc:  92.60% | Val Loss: 0.1690, Acc:  95.28%
+Epoch 21/40 ( 13.8s) | LR: 0.000500 | Train Loss: 0.1808, Acc:  93.51% | Val Loss: 0.1384, Acc:  95.77% *
+Epoch 22/40 ( 13.2s) | LR: 0.000461 | Train Loss: 0.1618, Acc:  93.74% | Val Loss: 0.2077, Acc:  95.28%
+Epoch 23/40 ( 13.7s) | LR: 0.000422 | Train Loss: 0.1629, Acc:  94.33% | Val Loss: 0.1495, Acc:  95.93%
+Epoch 24/40 ( 13.6s) | LR: 0.000384 | Train Loss: 0.1622, Acc:  94.01% | Val Loss: 0.1758, Acc:  95.11%
+Epoch 25/40 ( 13.4s) | LR: 0.000346 | Train Loss: 0.1540, Acc:  94.40% | Val Loss: 0.1345, Acc:  94.30% *
+Epoch 26/40 ( 14.6s) | LR: 0.000309 | Train Loss: 0.1403, Acc:  94.82% | Val Loss: 0.1286, Acc:  95.93% *
+Epoch 27/40 ( 13.8s) | LR: 0.000274 | Train Loss: 0.1445, Acc:  94.63% | Val Loss: 0.1363, Acc:  96.42%
+Epoch 28/40 ( 13.5s) | LR: 0.000240 | Train Loss: 0.1343, Acc:  95.25% | Val Loss: 0.1081, Acc:  96.09% *
+Epoch 29/40 ( 14.3s) | LR: 0.000207 | Train Loss: 0.1293, Acc:  95.68% | Val Loss: 0.1237, Acc:  96.42%
+Epoch 30/40 ( 13.8s) | LR: 0.000176 | Train Loss: 0.1245, Acc:  95.64% | Val Loss: 0.1266, Acc:  96.58%
+Epoch 31/40 ( 14.1s) | LR: 0.000147 | Train Loss: 0.1210, Acc:  95.51% | Val Loss: 0.1100, Acc:  96.58%
+Epoch 32/40 ( 13.4s) | LR: 0.000121 | Train Loss: 0.1080, Acc:  96.53% | Val Loss: 0.0938, Acc:  96.91% *
+Epoch 33/40 ( 13.7s) | LR: 0.000096 | Train Loss: 0.1138, Acc:  96.17% | Val Loss: 0.1083, Acc:  96.42%
+Epoch 34/40 ( 14.3s) | LR: 0.000075 | Train Loss: 0.1004, Acc:  96.56% | Val Loss: 0.1261, Acc:  96.09%
+Epoch 35/40 ( 14.0s) | LR: 0.000055 | Train Loss: 0.1003, Acc:  96.53% | Val Loss: 0.0983, Acc:  96.58%
+Epoch 36/40 ( 13.9s) | LR: 0.000039 | Train Loss: 0.0967, Acc:  96.95% | Val Loss: 0.1017, Acc:  96.58%
+Epoch 37/40 ( 13.6s) | LR: 0.000025 | Train Loss: 0.0931, Acc:  96.92% | Val Loss: 0.0918, Acc:  96.74% *
+Epoch 38/40 ( 13.8s) | LR: 0.000015 | Train Loss: 0.0968, Acc:  96.95% | Val Loss: 0.0881, Acc:  96.74% *
+Epoch 39/40 ( 13.2s) | LR: 0.000007 | Train Loss: 0.1025, Acc:  96.76% | Val Loss: 0.0916, Acc:  96.74%
+Epoch 40/40 ( 13.7s) | LR: 0.000003 | Train Loss: 0.1004, Acc:  96.59% | Val Loss: 0.0908, Acc:  96.74%
+
+==============================================================================
+FİNAL DEĞERLENDİRME: exp1_v4_best.pt İLE ORİJİNAL TEST SETİ (n = 616)
+==============================================================================
+              precision    recall  f1-score   support
+
+        bird     0.8082    0.9793    0.8856       241
+       drone     0.9846    0.8507    0.9127       375
+
+    accuracy                         0.9010       616
+   macro avg     0.8964    0.9150    0.8991       616
+weighted avg     0.9156    0.9010    0.9021       616
+
+
+====================================================================================================================
+TÜM DENEYLER KARŞILAŞTIRMA TABLOSU (ORİJİNAL TEST SETİ, n = 616)
+====================================================================================================================
+Deney                                    Parametre   BestEp   Acc (%)   Prec (%)   Rec (%)    F1 (%)   Hata   Süre (s)
+----------------------------------------------------------------------------------------------------------------------
+exp1 (Orijinal 3-Blok CNN)                  93,954     8/12    92.53%     92.54%    91.72%    92.09%     46     589.30
+exp1_v2 (DeepCNN + Cosine)               1,173,730    29/35    92.69%     92.02%    93.63%    92.50%     45     484.16
+exp1_v3 (DeepCNN + CropAug)              1,173,730    18/25    86.36%     86.14%    87.91%    86.16%     84     395.83
+exp1_v4 (DeepCNN + Sentetik + SafeAug)   1,173,730    38/40    90.10%     89.64%    91.50%    89.91%     61     634.17
+exp2 (ResNet18 + Aug)                   11,177,538     9/13    99.51%     99.53%    99.45%    99.49%      3     679.76
+====================================================================================================================
+
+Tüm exp1_v4 çıktıları kaydedildi: C:\Users\goktu\Desktop\Projects\School\DL-HW\outputs\exp1_v4

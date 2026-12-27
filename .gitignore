@@ -1,0 +1,33 @@
+# Python & Virtual Environment
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Homework / Presentation / Report files & generators
+Ödev Açıklaması/
+*.pptx
+*.pdf
+build_presentations.py
+build_report.py
+outputs/report/
+outputs/synthetic_test_preview.png
+
+# Datasets & Synthetic Image Folders (keep CSV manifests for reproducibility)
+dataset/
+data/synthetic/highres_birds/
+data/synthetic/highres_birds_rejected/
+data/synthetic/lowres_drones/
+
+# Large Model Checkpoints
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+
+# OS / Editor artifacts
+.DS_Store
+Thumbs.db
+desktop.ini
+*.tmp

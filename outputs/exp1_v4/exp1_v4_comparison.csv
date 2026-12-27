@@ -1,0 +1,6 @@
+experiment,trainable_params,best_epoch,test_accuracy_pct,macro_precision_pct,macro_recall_pct,macro_f1_pct,num_errors,train_time_sec
+exp1 (Orijinal 3-Blok CNN),93954,8/12,92.53,92.54,91.72,92.09,46,589.3
+exp1_v2 (DeepCNN + Cosine),1173730,29/35,92.69,92.02,93.63,92.5,45,484.16
+exp1_v3 (DeepCNN + CropAug),1173730,18/25,86.36,86.14,87.91,86.16,84,395.83
+exp1_v4 (DeepCNN + Sentetik + SafeAug),1173730,38/40,90.1,89.64,91.5,89.91,61,634.17
+exp2 (ResNet18 + Aug),11177538,9/13,99.51,99.53,99.45,99.49,3,679.76
